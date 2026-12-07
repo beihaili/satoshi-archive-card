@@ -57,8 +57,8 @@ export function AboutModal({ open, onClose, manifest, uiLang }: AboutModalProps)
         <div className="mt-4 space-y-4 text-sm leading-relaxed text-slate-300">
           <p>
             {uiLang === "zh"
-              ? `本站面向全网研究人与创作者免费开放：内置 ${manifest?.counts.forumTotal.toLocaleString() ?? "3,845"} 条 2009–2010 年比特币早期论坛原帖（含 ${manifest?.counts.satoshiForum ?? 543} 条中本聪发言）及 ${manifest?.counts.emailTotal ?? 72} 封 2008–2010 密码朋克原始邮件（含 ${manifest?.counts.satoshiEmail ?? 39} 封中本聪邮件），支持中英文秒搜与一键导出 16:9 荧光高亮档案卡。`
-              : `Free open utility for Bitcoin researchers & creators: indexes ${manifest?.counts.forumTotal.toLocaleString() ?? "3,845"} primary-source forum posts from 2009–2010 (${manifest?.counts.satoshiForum ?? 543} by Satoshi) and ${manifest?.counts.emailTotal ?? 72} early cypherpunk emails from 2008–2010 (${manifest?.counts.satoshiEmail ?? 39} by Satoshi), with click-to-highlight 16:9 PNG card export.`}
+              ? `本站面向全网研究人与创作者免费开放：内置 ${manifest?.counts.forumTotal.toLocaleString() ?? "3,845"} 条早期论坛原帖（其中 ${manifest?.counts.satoshiForum ?? 543} 条归因中本聪，含 542 条 2009–2010 原帖及 1 条 2014 争议帖）与 ${manifest?.counts.emailTotal ?? 72} 封 2008–2010 公开邮件（含 ${manifest?.counts.satoshiEmail ?? 39} 封中本聪邮件），支持 25 组高频预置卡、语录鉴伪器、X 文章封面安全区与一键导出 16:9 高亮档案卡。`
+              : `Free open utility for Bitcoin researchers & creators: indexes ${manifest?.counts.forumTotal.toLocaleString() ?? "3,845"} early forum posts (${manifest?.counts.satoshiForum ?? 543} attributed to Satoshi: 542 from 2009–2010 + 1 disputed 2014 post) and ${manifest?.counts.emailTotal ?? 72} public mailing-list emails from 2008–2010 (${manifest?.counts.satoshiEmail ?? 39} by Satoshi), with 25 curated presets, a Quote Fact-Checker, X Article cover safe zone, and 16:9 PNG export.`}
           </p>
 
           <div className="rounded-xl border border-slate-800 bg-panel p-4 space-y-2.5 text-xs">
@@ -80,6 +80,11 @@ export function AboutModal({ open, onClose, manifest, uiLang }: AboutModalProps)
                 {uiLang === "zh"
                   ? "每张导出的档案卡页脚均自动附带原始 Bitcointalk / P2P Foundation / Cryptography Mailing List 存档链接，便于读者二次核验。"
                   : "Every exported card preserves the primary Bitcointalk, P2P Foundation, or mailing-list citation URL in the footer."}
+              </li>
+              <li>
+                {uiLang === "zh"
+                  ? "语录鉴伪器基于上述 3,917 条公开记录（不含未公开私人通信），可识别中本聪原话、2014 争议发帖以及 Hal Finney / Gavin 等他人被张冠李戴的发言。"
+                  : "Quote Fact-Check scans all 3,917 public records (excluding private emails) to distinguish verified 2008–2010 Satoshi quotes, the disputed 2014 post, and quotes actually written by Hal Finney, Gavin Andresen, or other early members."}
               </li>
               <li>
                 {uiLang === "zh"

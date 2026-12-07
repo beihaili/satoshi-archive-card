@@ -195,7 +195,7 @@ export const BILINGUAL_TRIGGERS: BilingualTrigger[] = [
 ];
 
 /**
- * 16 verified iconic primary-source quotes audited directly against
+ * 25 verified iconic primary-source quotes audited directly against
  * apps/satoshi-card/public/data/{satoshi-core,community-rest}.json.
  */
 export const CURATED_PRESETS: CuratedPreset[] = [
@@ -466,5 +466,158 @@ export const CURATED_PRESETS: CuratedPreset[] = [
       '"It would have been nice to get this attention in any other context. WikiLeaks has kicked the hornet\'s nest, and the swarm is headed towards us."',
     subZh: "—— Satoshi Nakamoto · Bitcointalk topic=2216 #5（次日最后一次发帖）",
     subEn: "— Satoshi Nakamoto · Bitcointalk topic=2216 #5",
+  },
+  {
+    id: "paid-proxy-tack-on",
+    uid: "forum-441",
+    chipZh: "比特币付费代理 / 协议接入",
+    chipEn: "Bitcoin-Paid Proxy (#83)",
+    category: "电子现金/支付",
+    highlightIndices: [1, 4],
+    showQuote: false,
+    titleZh: "2010 年 3 月 17 日：中本聪畅想给现有 Web 服务直接挂载比特币支付",
+    titleEn: "March 16, 2010: Satoshi on tacking Bitcoin payments onto existing web servers",
+    quoteZh:
+      "“传统支付方式一直和注重隐私的用户相冲突。我很好奇，还有哪些 Web 应用服务器，只需在现有系统上直接挂载支付机制就能跑通？”",
+    quoteEn:
+      '"I wonder if there are other kinds of web application servers where we would only have to tack on the payment mechanism to an already existing system?"',
+    subZh: "—— Satoshi Nakamoto · Bitcointalk topic=83 #3",
+    subEn: "— Satoshi Nakamoto · Bitcointalk topic=83 #3",
+  },
+  {
+    id: "alert-private-key",
+    uid: "forum-2561",
+    chipZh: "仅我持有的警报私钥",
+    chipEn: "Alert Key Only I Have (#898)",
+    category: "危机/回滚",
+    highlightIndices: [1, 2],
+    showQuote: false,
+    titleZh: "2010 年 8 月 23 日：溢出危机 7 天后，中本聪推出由他独持私钥的警报系统",
+    titleEn: "Aug 22, 2010: Satoshi introduces the alert system signed with a private key only he holds",
+    quoteZh:
+      "“警报消息在全网广播并作用于指定版本区间，用一把只有我持有的私钥签名。”",
+    quoteEn:
+      '"Alert messages are signed with a private key that only I have."',
+    subZh: "—— Satoshi Nakamoto · Bitcointalk topic=898 #1",
+    subEn: "— Satoshi Nakamoto · Bitcointalk topic=898 #1",
+  },
+  {
+    id: "final-post-safe-mode",
+    uid: "forum-3845",
+    chipZh: "最后一帖：移除 safe mode",
+    chipEn: "Final Post: Remove Safe Mode",
+    category: "抗审查/退场",
+    highlightIndices: [5, 6],
+    showQuote: false,
+    titleZh: "2010 年 12 月 13 日：中本聪论坛最后一帖，亲手移除了远程 safe mode 警报",
+    titleEn: "Dec 12, 2010: Satoshi's final Bitcointalk post removes remote 'safe mode' alerts",
+    quoteZh:
+      "“移除了 safe mode 警报。尽管我们可以说用户加参数就能关掉它，但为了观感，干脆不要留这个功能更好。”",
+    quoteEn:
+      '"We can say all we want that users can just run with -disablesafemode, but it\'s better just not to have it for the sake of appearances."',
+    subZh: "—— Satoshi Nakamoto · Bitcointalk topic=2228 #1（论坛最后一帖）",
+    subEn: "— Satoshi Nakamoto · Bitcointalk topic=2228 #1 (Final Forum Post)",
+  },
+  {
+    id: "blocksize-phase-in",
+    uid: "forum-3143",
+    chipZh: "区块扩容分阶段激活代码",
+    chipEn: "Blocksize Phase-In (#1347)",
+    category: "扩容/架构",
+    highlightIndices: [0, 1, 2],
+    showQuote: false,
+    titleZh: "2010 年 10 月 5 日：中本聪手写 1 行区块高度分阶段扩容伪代码",
+    titleEn: "Oct 4, 2010: Satoshi sketches a block-height phase-in for raising maxblocksize",
+    quoteZh:
+      "“可以按区块高度分阶段激活：if (blocknumber > 115000) maxblocksize = largerlimit，提前写进版本里，等抵达高度时旧版本早已自然淘汰。”",
+    quoteEn:
+      '"It can be phased in, like: if (blocknumber > 115000) maxblocksize = largerlimit — shipped way ahead so older versions are obsolete by then."',
+    subZh: "—— Satoshi Nakamoto · Bitcointalk topic=1347 #9",
+    subEn: "— Satoshi Nakamoto · Bitcointalk topic=1347 #9",
+  },
+  {
+    id: "no-onchain-messages",
+    uid: "forum-3189",
+    chipZh: "不要把明文塞进区块链",
+    chipEn: "No Plaintext On-Chain (#1545)",
+    category: "脚本/协议",
+    highlightIndices: [1, 4],
+    showQuote: false,
+    titleZh: "2010 年 10 月 24 日：中本聪明确反对把明文消息永久刻进区块链",
+    titleEn: "Oct 23, 2010: Satoshi warns against recording plaintext messages on the blockchain",
+    quoteZh:
+      "“把明文消息永久记录下来供所有人查看很不明智，那是迟早要出的事故。消息不该写进区块链，而应放在平行系统里用密钥签名。”",
+    quoteEn:
+      '"It would be unwise to have permanently recorded plaintext messages for everyone to see. Messages should not be recorded in the block chain."',
+    subZh: "—— Satoshi Nakamoto · Bitcointalk topic=1545 #10",
+    subEn: "— Satoshi Nakamoto · Bitcointalk topic=1545 #10",
+  },
+  {
+    id: "boring-grey-metal",
+    uid: "forum-1677",
+    chipZh: "枯燥灰金属思想实验",
+    chipEn: "Boring Grey Base Metal (#583)",
+    category: "央行/货币",
+    highlightIndices: [0, 1],
+    showQuote: false,
+    titleZh: "2010 年 8 月 28 日：中本聪著名的“枯燥灰金属”货币价值思想实验",
+    titleEn: "Aug 27, 2010: Satoshi's 'boring grey metal over a communications channel' thought experiment",
+    quoteZh:
+      "“设想一种像黄金一样稀缺、颜色灰暗、毫无实用价值的金属，却唯独有一项神奇属性：能够通过通信信道远程传输。”",
+    quoteEn:
+      '"Imagine a base metal as scarce as gold, boring grey, useless for any practical purpose — with one magical property: it can be transported over a communications channel."',
+    subZh: "—— Satoshi Nakamoto · Bitcointalk topic=583 #10",
+    subEn: "— Satoshi Nakamoto · Bitcointalk topic=583 #10",
+  },
+  {
+    id: "not-like-a-stock",
+    uid: "forum-2513",
+    chipZh: "无分红，更像收藏品或商品",
+    chipEn: "No Dividend — Commodity (#845)",
+    category: "央行/货币",
+    highlightIndices: [0, 1],
+    showQuote: false,
+    titleZh: "2010 年 8 月 28 日：中本聪两句话定性比特币不是股票",
+    titleEn: "Aug 27, 2010: Satoshi in two sentences — Bitcoin is not like a stock",
+    quoteZh:
+      "“比特币没有分红，未来也不会有分红，因此它不像股票，更像收藏品或大宗商品。”",
+    quoteEn:
+      '"Bitcoins have no dividend or potential future dividend, therefore not like a stock. More like a collectible or commodity."',
+    subZh: "—— Satoshi Nakamoto · Bitcointalk topic=845 #24",
+    subEn: "— Satoshi Nakamoto · Bitcointalk topic=845 #24",
+  },
+  {
+    id: "hal-money-changers",
+    uid: "forum-3305",
+    chipZh: "Hal 预言：先被盯上的是换钱商",
+    chipEn: "Hal Finney: Money Changers (#1735)",
+    category: "抗审查/监管",
+    highlightIndices: [0, 2],
+    showQuote: false,
+    titleZh: "2010 年 12 月 5 日：Hal Finney 一语点破法币出入金咽喉",
+    titleEn: "Dec 4, 2010: Hal Finney warns the first targets won't be miners, but money changers",
+    quoteZh:
+      "“一旦比特币和维基解密扯上关系，首当其冲的不是矿工或普通用户，而是换钱商。没了法币出入金通道，比特币就退回成了游戏币。”",
+    quoteEn:
+      '"The first targets would not be miners or participants, but the money changers. Without them, Bitcoin is back to being play money."',
+    subZh: "—— Hal Finney · Bitcointalk topic=1735 #105",
+    subEn: "— Hal Finney · Bitcointalk topic=1735 #105",
+  },
+  {
+    id: "gpu-oligarchs",
+    uid: "forum-2886",
+    chipZh: "GPU 寡头与矿池构想",
+    chipEn: "GPU Oligarchs & Pools (#1332)",
+    category: "算力/安全",
+    highlightIndices: [1, 5],
+    showQuote: false,
+    titleZh: "2010 年 10 月 1 日：早期社区警告 GPU 算力寡头，并提出联合矿池构想",
+    titleEn: "Oct 1, 2010: Early warning on 'GPU Oligarchs' and the birth of pooled mining",
+    quoteZh:
+      "“一小撮掌握专有 GPU 代码的精英正接管出块，比特币开始像现实法币体系一样，由少数央行替大家背书——我们需要联合矿池。”",
+    quoteEn:
+      '"An increasingly small and exclusive elite has taken charge of block generation — becoming like the physical money economy run by central banks."',
+    subZh: "—— chickenado · Bitcointalk topic=1332 #1",
+    subEn: "— chickenado · Bitcointalk topic=1332 #1",
   },
 ];

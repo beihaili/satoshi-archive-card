@@ -2,7 +2,16 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CURATED_PRESETS } from "../data/presets";
-import { buildExcerptParagraphs, fitSingleLine, wrapMixedText } from "./cardRenderer";
+import {
+  ARTICLE_COVER_SAFE_ZONE,
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  buildExcerptParagraphs,
+  fitSingleLine,
+  getArchiveSafeZoneLayout,
+  renderArchiveCard,
+  wrapMixedText,
+} from "./cardRenderer";
 import { expandBilingualQuery, prepareRecords, searchArchive } from "./search";
 import type { RawArchiveRecord } from "../types";
 
@@ -24,9 +33,16 @@ describe("archive ETL & curated presets integrity", () => {
     expect(allRecords.length).toBe(3917);
   });
 
-  it("verifies every curated preset maps to a real record with valid sentence highlight indices", () => {
-    expect(CURATED_PRESETS.length).toBe(16);
+  it("verifies all 25 curated presets are unique and map to real records with valid sentence highlight indices", () => {
+    expect(CURATED_PRESETS.length).toBe(25);
+    const seenIds = new Set<string>();
+    const seenUids = new Set<string>();
     for (const preset of CURATED_PRESETS) {
+      expect(seenIds.has(preset.id), `Duplicate preset id ${preset.id}`).toBe(false);
+      expect(seenUids.has(preset.uid), `Duplicate preset uid ${preset.uid}`).toBe(false);
+      seenIds.add(preset.id);
+      seenUids.add(preset.uid);
+
       const rec = byUid.get(preset.uid);
       expect(rec, `Missing record for preset ${preset.id} (${preset.uid})`).toBeDefined();
       expect(preset.highlightIndices.length).toBeGreaterThan(0);
@@ -37,6 +53,71 @@ describe("archive ETL & curated presets integrity", () => {
         ).toBeTruthy();
       }
     }
+  });
+
+  it("enforces X Article cover bottom-left 240x140px safe-zone geometry on 1600x900 cards", () => {
+    expect(ARTICLE_COVER_SAFE_ZONE).toEqual({ width: 240, height: 140 });
+    const layout = getArchiveSafeZoneLayout(true);
+    expect(layout.safeZoneRect).toEqual({ x: 0, y: 760, width: 240, height: 140 });
+    expect(layout.footerLeftX).toBeGreaterThanOrEqual(260);
+    expect(layout.safeContentMaxY).toBeLessThanOrEqual(740);
+
+    // Spy on fillText & fillRect/arcTo draws inside renderArchiveCard with articleCoverSafeZone=true
+    const textCalls: Array<{ text: string; x: number; y: number; align: string }> = [];
+    const mockCtx: Record<string, unknown> = {
+      font: "",
+      fillStyle: "",
+      strokeStyle: "",
+      lineWidth: 1,
+      textBaseline: "top",
+      textAlign: "left",
+      shadowColor: "",
+      shadowBlur: 0,
+      shadowOffsetX: 0,
+      shadowOffsetY: 0,
+      clearRect: () => {},
+      fillRect: () => {},
+      beginPath: () => {},
+      moveTo: () => {},
+      arcTo: () => {},
+      arc: () => {},
+      closePath: () => {},
+      fill: () => {},
+      stroke: () => {},
+      save: () => {},
+      restore: () => {},
+      clip: () => {},
+      measureText: (s: string) => ({ width: s.length * 10 }),
+      fillText(text: string, x: number, y: number) {
+        textCalls.push({ text, x, y, align: String(mockCtx.textAlign) });
+      },
+    };
+
+    const rec = byUid.get("forum-2561")!;
+    renderArchiveCard(
+      mockCtx as unknown as CanvasRenderingContext2D,
+      rec,
+      {
+        mode: "bilingual",
+        tag: "BITCOINTALK 2010 · topic=898 #1",
+        title: "2010 年 8 月 23 日：警报私钥",
+        quoteText: "“警报消息用一把只有我持有的私钥签名。”",
+        subLine: "—— Satoshi Nakamoto",
+        showQuoteBlock: false,
+        autoFocusExcerpt: true,
+        showCstDate: true,
+        highlightedSentences: [2],
+        articleCoverSafeZone: true,
+      },
+      "zh"
+    );
+
+    const safeTopY = CARD_HEIGHT - ARTICLE_COVER_SAFE_ZONE.height; // 760
+    const leftTextInSafeZone = textCalls.filter(
+      (c) => c.align === "left" && c.y >= safeTopY - 10 && c.x < ARTICLE_COVER_SAFE_ZONE.width
+    );
+    expect(leftTextInSafeZone).toEqual([]);
+    expect(CARD_WIDTH).toBe(1600);
   });
 });
 

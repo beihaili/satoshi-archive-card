@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   CheckSquare,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   Filter,
   Globe,
@@ -11,14 +13,17 @@ import {
   MessageSquare,
   RotateCcw,
   Search,
+  SearchCheck,
   Sparkles,
   Square,
   X,
 } from "lucide-react";
 import { AboutModal } from "./components/AboutModal";
 import { CardPreview } from "./components/CardPreview";
+import { FactCheckPanel } from "./components/FactCheckPanel";
 import { ThreadDrawer } from "./components/ThreadDrawer";
 import { CURATED_PRESETS } from "./data/presets";
+import { FACT_CHECK_SAMPLES } from "./lib/factCheck";
 import {
   buildDefaultTag,
   buildDefaultTitle,
@@ -40,12 +45,75 @@ import type {
   UiLang,
 } from "./types";
 
+type WorkbenchMode = "search" | "factcheck";
+
+interface PresetGroup {
+  id: string;
+  labelZh: string;
+  labelEn: string;
+  categories?: string[];
+}
+
+const PRESET_GROUPS: PresetGroup[] = [
+  { id: "all", labelZh: "全部", labelEn: "All" },
+  {
+    id: "security",
+    labelZh: "密码/危机",
+    labelEn: "Crypto & Crisis",
+    categories: ["量子/密码学", "危机/回滚"],
+  },
+  {
+    id: "money",
+    labelZh: "央行/稀缺",
+    labelEn: "Money & Scarcity",
+    categories: ["央行/货币", "稀缺/供应", "稀缺/手续费"],
+  },
+  {
+    id: "protocol",
+    labelZh: "扩容/协议",
+    labelEn: "Scaling & Script",
+    categories: ["扩容/架构", "脚本/协议"],
+  },
+  {
+    id: "censorship",
+    labelZh: "抗审查/退场",
+    labelEn: "Censorship & Exit",
+    categories: ["抗审查/监管", "抗审查/退场"],
+  },
+  {
+    id: "genesis",
+    labelZh: "创世/支付/算力",
+    labelEn: "Genesis & Mining",
+    categories: ["创世原档", "电子现金/支付", "算力/安全"],
+  },
+];
+
 function detectInitialLang(): UiLang {
   if (typeof window === "undefined") return "zh";
   const params = new URLSearchParams(window.location.search);
   const qLang = params.get("lang");
   if (qLang === "en" || qLang === "zh") return qLang;
   return navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en";
+}
+
+function detectInitialWorkbenchMode(): WorkbenchMode {
+  if (typeof window === "undefined") return "search";
+  const params = new URLSearchParams(window.location.search);
+  return params.get("mode") === "factcheck" ? "factcheck" : "search";
+}
+
+function detectInitialFactCheckQuote(): string {
+  if (typeof window === "undefined") return FACT_CHECK_SAMPLES[3]?.quote ?? "";
+  const params = new URLSearchParams(window.location.search);
+  const q = params.get("q");
+  if (q && q.trim()) return q.trim();
+  return FACT_CHECK_SAMPLES[3]?.quote ?? FACT_CHECK_SAMPLES[0]?.quote ?? "";
+}
+
+function detectInitialSafeZone(): boolean {
+  if (typeof window === "undefined") return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get("safe") === "1" || params.get("safe") === "true";
 }
 
 function buildConfigForRecord(
@@ -102,6 +170,13 @@ function buildConfigForRecord(
 export default function App() {
   const initialLang = useMemo(detectInitialLang, []);
   const [uiLang, setUiLang] = useState<UiLang>(initialLang);
+  const [workbenchMode, setWorkbenchMode] = useState<WorkbenchMode>(detectInitialWorkbenchMode);
+  const [factCheckQuoteInput, setFactCheckQuoteInput] = useState<string>(
+    detectInitialFactCheckQuote
+  );
+  const [articleCoverSafeZone, setArticleCoverSafeZone] = useState<boolean>(detectInitialSafeZone);
+  const [presetGroupId, setPresetGroupId] = useState<string>("all");
+  const [presetsExpanded, setPresetsExpanded] = useState<boolean>(false);
   const [cardMode, setCardMode] = useState<CardLayoutMode>(
     initialLang === "zh" ? "bilingual" : "english"
   );
@@ -264,10 +339,38 @@ export default function App() {
     document.documentElement.lang = uiLang === "zh" ? "zh-CN" : "en";
   }, [uiLang]);
 
-  // Keyboard shortcut: '/' focuses search
+  // Sync Fact-Check mode & query cleanly into URL for instant sharing/refresh persistence
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (workbenchMode === "factcheck") {
+      url.searchParams.set("mode", "factcheck");
+      if (factCheckQuoteInput.trim()) {
+        url.searchParams.set("q", factCheckQuoteInput.trim());
+      } else {
+        url.searchParams.delete("q");
+      }
+      url.searchParams.delete("uid");
+      url.searchParams.delete("hl");
+      url.searchParams.set("lang", uiLang);
+      if (articleCoverSafeZone) {
+        url.searchParams.set("safe", "1");
+      } else {
+        url.searchParams.delete("safe");
+      }
+      window.history.replaceState(null, "", url.toString());
+    } else if (url.searchParams.get("mode") === "factcheck") {
+      url.searchParams.delete("mode");
+      url.searchParams.delete("q");
+      window.history.replaceState(null, "", url.toString());
+    }
+  }, [workbenchMode, factCheckQuoteInput, uiLang, articleCoverSafeZone]);
+
+  // Keyboard shortcut: '/' focuses search when in Archive Search mode
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
+        workbenchMode === "search" &&
         e.key === "/" &&
         document.activeElement?.tagName !== "INPUT" &&
         document.activeElement?.tagName !== "TEXTAREA"
@@ -278,7 +381,14 @@ export default function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [workbenchMode]);
+
+  const visiblePresets = useMemo(() => {
+    if (presetGroupId === "all") return CURATED_PRESETS;
+    const grp = PRESET_GROUPS.find((g) => g.id === presetGroupId);
+    if (!grp?.categories) return CURATED_PRESETS;
+    return CURATED_PRESETS.filter((p) => grp.categories!.includes(p.category));
+  }, [presetGroupId]);
 
   // Live instant search
   const { hits, expanded } = useMemo(
@@ -380,15 +490,29 @@ export default function App() {
   const handleCopyPermalink = () => {
     if (!activeRecord || !cardConfig) return;
     const url = new URL(window.location.href);
+    url.search = "";
     url.searchParams.set("uid", activeRecord.uid);
     if (cardConfig.highlightedSentences.length > 0) {
       url.searchParams.set("hl", cardConfig.highlightedSentences.join(","));
-    } else {
-      url.searchParams.delete("hl");
     }
     url.searchParams.set("mode", cardConfig.mode);
     url.searchParams.set("lang", uiLang);
+    if (articleCoverSafeZone) {
+      url.searchParams.set("safe", "1");
+    }
     navigator.clipboard?.writeText(url.toString()).catch(() => {});
+  };
+
+  const handleOpenFactCheckRecordInStudio = (
+    record: ArchiveRecord,
+    highlightedSentences?: number[]
+  ) => {
+    if (!record.isSatoshi) {
+      setFilters((prev) => ({ ...prev, satoshiOnly: false }));
+    }
+    selectRecord(record, highlightedSentences);
+    setWorkbenchMode("search");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   // Global sentence indexing helper for rendering clickable paragraphs
@@ -423,13 +547,55 @@ export default function App() {
                   2008–2010 PRIMARY ARCHIVE
                 </span>
               </div>
-              <p className="hidden truncate text-xs text-slate-400 md:block">
+              <p className="hidden truncate text-xs text-slate-400 xl:block">
                 {uiLang === "zh"
-                  ? "3,845 条早期论坛原帖 + 72 封密码朋克邮件秒搜 · 点击原句一键出 16:9 荧光高亮图"
-                  : "Instant search across 3,845 forum posts & 72 cypherpunk emails · 1-click 16:9 highlighted X cards"}
+                  ? "3,917 条 2008–2010 一手档案秒搜 · 语录鉴伪器 · 16:9 荧光高亮制图"
+                  : "Search 3,917 primary records · Quote Fact-Check · 16:9 Highlighted X Cards"}
               </p>
             </div>
           </div>
+
+          {/* Desktop Top Mode Switcher */}
+          <nav
+            aria-label={uiLang === "zh" ? "工作台模式切换" : "Workbench mode switcher"}
+            className="hidden items-center rounded-xl border border-slate-700/80 bg-panel p-0.5 text-xs md:inline-flex shrink-0"
+          >
+            <button
+              type="button"
+              aria-pressed={workbenchMode === "search"}
+              onClick={() => setWorkbenchMode("search")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition ${
+                workbenchMode === "search"
+                  ? "bg-btc text-slate-950 font-semibold shadow-sm"
+                  : "text-slate-300 hover:text-slate-100"
+              }`}
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>{uiLang === "zh" ? "档案检索" : "Archive Search"}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={workbenchMode === "factcheck"}
+              onClick={() => setWorkbenchMode("factcheck")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition ${
+                workbenchMode === "factcheck"
+                  ? "bg-btc text-slate-950 font-semibold shadow-sm"
+                  : "text-slate-300 hover:text-slate-100"
+              }`}
+            >
+              <SearchCheck className="h-3.5 w-3.5" />
+              <span>{uiLang === "zh" ? "语录鉴伪" : "Fact-Check"}</span>
+              <span
+                className={`rounded px-1 py-0.5 font-mono text-[9px] font-bold ${
+                  workbenchMode === "factcheck"
+                    ? "bg-slate-950/20 text-slate-950"
+                    : "bg-btc/15 text-btc"
+                }`}
+              >
+                v1.5
+              </span>
+            </button>
+          </nav>
 
           <div className="flex items-center gap-2 shrink-0">
             {/* Language switcher */}
@@ -488,9 +654,55 @@ export default function App() {
             </button>
           </div>
         </div>
+
+        {/* Mobile Full-Width Mode Switcher (zero crowding on 390px) */}
+        <div className="border-t border-slate-800/80 px-4 py-2 md:hidden">
+          <div
+            role="group"
+            aria-label={uiLang === "zh" ? "工作台模式切换" : "Workbench mode switcher"}
+            className="grid grid-cols-2 rounded-xl border border-slate-700/80 bg-panel p-0.5 text-xs"
+          >
+            <button
+              type="button"
+              aria-pressed={workbenchMode === "search"}
+              onClick={() => setWorkbenchMode("search")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition ${
+                workbenchMode === "search"
+                  ? "bg-btc text-slate-950 font-semibold"
+                  : "text-slate-300"
+              }`}
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>{uiLang === "zh" ? "档案检索" : "Archive Search"}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={workbenchMode === "factcheck"}
+              onClick={() => setWorkbenchMode("factcheck")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium transition ${
+                workbenchMode === "factcheck"
+                  ? "bg-btc text-slate-950 font-semibold"
+                  : "text-slate-300"
+              }`}
+            >
+              <SearchCheck className="h-3.5 w-3.5" />
+              <span>{uiLang === "zh" ? "语录鉴伪" : "Fact-Check"}</span>
+              <span
+                className={`rounded px-1 py-0.5 font-mono text-[9px] font-bold ${
+                  workbenchMode === "factcheck"
+                    ? "bg-slate-950/20 text-slate-950"
+                    : "bg-btc/15 text-btc"
+                }`}
+              >
+                v1.5
+              </span>
+            </button>
+          </div>
+        </div>
       </header>
 
-      {/* Search & Preset Command Bar */}
+      {/* Search & Preset Command Bar (Archive Search mode only) */}
+      {workbenchMode === "search" && (
       <section className="border-b border-slate-800/80 bg-archive/60">
         <div className="mx-auto max-w-[1600px] space-y-2.5 px-4 py-3 sm:px-6">
           {/* Search input + Filters */}
@@ -618,32 +830,86 @@ export default function App() {
             </div>
           )}
 
-          {/* Curated Iconic Presets Ribbon */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              <Sparkles className="h-3.5 w-3.5 text-btc" />
-              {uiLang === "zh" ? "高频母题：" : "Iconic:"}
-            </span>
-            {CURATED_PRESETS.map((preset) => {
-              const isSelected = activePresetId === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => handleSelectPreset(preset)}
-                  className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                    isSelected
-                      ? "border-btc bg-btc text-slate-950 font-semibold"
-                      : "border-slate-700/90 bg-panel text-slate-300 hover:border-btc/60 hover:text-slate-100"
-                  }`}
-                >
-                  {uiLang === "zh" ? preset.chipZh : preset.chipEn}
-                </button>
-              );
-            })}
+          {/* Curated 25 Iconic Presets Browser (Grouped + Collapsible for 1440px & 390px) */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5">
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <Sparkles className="h-3.5 w-3.5 text-btc" />
+                  {uiLang === "zh"
+                    ? `高频预置 (${CURATED_PRESETS.length})`
+                    : `Presets (${CURATED_PRESETS.length})`}
+                </span>
+                {PRESET_GROUPS.map((grp) => {
+                  const active = presetGroupId === grp.id;
+                  return (
+                    <button
+                      key={grp.id}
+                      type="button"
+                      onClick={() => setPresetGroupId(grp.id)}
+                      className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
+                        active
+                          ? "bg-slate-700 text-btc"
+                          : "text-slate-400 hover:bg-slate-800/80 hover:text-slate-200"
+                      }`}
+                    >
+                      {uiLang === "zh" ? grp.labelZh : grp.labelEn}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPresetsExpanded((v) => !v)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-700/80 bg-panel px-2 py-0.5 text-[11px] text-slate-300 transition hover:border-slate-500 hover:text-slate-100"
+              >
+                <span>
+                  {presetsExpanded
+                    ? uiLang === "zh"
+                      ? "收起"
+                      : "Compact"
+                    : uiLang === "zh"
+                      ? `展开 (${visiblePresets.length})`
+                      : `Grid (${visiblePresets.length})`}
+                </span>
+                {presetsExpanded ? (
+                  <ChevronUp className="h-3 w-3" />
+                ) : (
+                  <ChevronDown className="h-3 w-3" />
+                )}
+              </button>
+            </div>
+
+            <div
+              className={
+                presetsExpanded
+                  ? "flex flex-wrap items-center gap-1.5"
+                  : "flex items-center gap-2 overflow-x-auto pb-1"
+              }
+            >
+              {visiblePresets.map((preset) => {
+                const isSelected = activePresetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleSelectPreset(preset)}
+                    className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                      isSelected
+                        ? "border-btc bg-btc text-slate-950 font-semibold"
+                        : "border-slate-700/90 bg-panel text-slate-300 hover:border-btc/60 hover:text-slate-100"
+                    }`}
+                  >
+                    {uiLang === "zh" ? preset.chipZh : preset.chipEn}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </section>
+      )}
 
       {/* Main Split Workspace */}
       {loadError ? (
@@ -659,6 +925,17 @@ export default function App() {
               : "Loading 2008–2010 Satoshi primary-source archive…"}
           </span>
         </div>
+      ) : workbenchMode === "factcheck" ? (
+        <FactCheckPanel
+          allRecords={allRecords}
+          isHydratingCommunity={isHydratingCommunity}
+          uiLang={uiLang}
+          quoteInput={factCheckQuoteInput}
+          onQuoteChange={setFactCheckQuoteInput}
+          articleCoverSafeZone={articleCoverSafeZone}
+          onToggleSafeZone={setArticleCoverSafeZone}
+          onOpenInStudio={handleOpenFactCheckRecordInStudio}
+        />
       ) : (
         <main className="mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 gap-5 px-4 py-4 sm:px-6 lg:grid-cols-12">
           {/* LEFT PANE (5 cols / ~42%): Search Results + Interactive Sentence Highlighter */}
@@ -922,6 +1199,8 @@ export default function App() {
               record={activeRecord}
               config={cardConfig}
               uiLang={uiLang}
+              articleCoverSafeZone={articleCoverSafeZone}
+              onToggleSafeZone={setArticleCoverSafeZone}
               onCopyPermalink={handleCopyPermalink}
             />
 

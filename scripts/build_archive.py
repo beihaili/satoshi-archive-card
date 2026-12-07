@@ -31,9 +31,27 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 APP_DIR = SCRIPT_DIR.parent
 DEFAULT_OUT_DIR = APP_DIR / "public" / "data"
 
-DEFAULT_ARCHIVE_DIR = Path(
-    os.environ.get("SATOSHI_ARCHIVE_DIR", "../Stories-about-Bitcoin/资料")
-)
+
+def resolve_default_archive_dir() -> Path:
+    """Resolve read-only Stories-about-Bitcoin/资料 directory from env or canonical repo layout."""
+    env_dir = os.environ.get("SATOSHI_ARCHIVE_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir).expanduser()
+
+    candidates = [
+        # Canonical workspace layout: code/Content-Brand/x-ops/apps/satoshi-card -> code/Bitcoin/bitcoinstory/Stories-about-Bitcoin/资料
+        APP_DIR.parent.parent.parent.parent / "Bitcoin" / "bitcoinstory" / "Stories-about-Bitcoin" / "资料",
+        Path("/Users/beihai/code/Bitcoin/bitcoinstory/Stories-about-Bitcoin/资料"),
+        # Sibling fallback for standalone cloned repo next to Stories-about-Bitcoin
+        APP_DIR.parent / "Stories-about-Bitcoin" / "资料",
+    ]
+    for cand in candidates:
+        if (cand / "forum_posts.json").is_file():
+            return cand
+    return candidates[0]
+
+
+DEFAULT_ARCHIVE_DIR = resolve_default_archive_dir()
 
 # Abbreviations & tokens that must NOT trigger sentence boundary splits
 PROTECTED_DOT_PATTERNS = [

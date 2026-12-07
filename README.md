@@ -1,17 +1,18 @@
-# satoshi.bhbtc.xyz — 2008–2010 Satoshi Archive & 16:9 Card Studio
+# satoshi.bhbtc.xyz — 2008–2010 Satoshi Archive, Quote Fact-Checker & 16:9 Card Studio (v1.5)
 
-Pure client-side static web utility for searching **3,845** early Bitcoin forum posts (2009–2010, including 543 Satoshi Nakamoto posts) and **72** cypherpunk mailing-list emails (2008–2010, including 39 Satoshi emails), clicking any original sentence to apply `#FFF073` fluorescent highlighting, and exporting X-ready **1600×900 (16:9)** PNG archive cards with restrained primary-source attribution (`satoshi.bhbtc.xyz · @bhbtc1337`).
+Pure client-side static web utility for searching **3,845** early Bitcoin forum posts (543 attributed to Satoshi: 542 from 2009–2010 + 1 disputed 2014 P2P Foundation post) and **72** public mailing-list emails (2008–2010, 39 by Satoshi), fact-checking viral claimed Satoshi quotes against all **3,917** public records, clicking any original sentence to apply `#FFF073` fluorescent highlighting, and exporting X-ready **1600×900 (16:9)** PNG archive & verdict cards (`satoshi.bhbtc.xyz · @bhbtc1337`).
 
 ---
 
 ## Architecture Highlights
 
-- **Read-only ETL (`scripts/build_archive.py`)**: Reads `Stories-about-Bitcoin/资料/{forum_posts,forum_threads,emails}.json` strictly read-only (zero writes to the source book repo), splits quoted blocks from author text, segments clickable sentences, and emits split static JSON bundles into `public/data/`:
+- **Read-only ETL (`scripts/build_archive.py`)**: Reads `Stories-about-Bitcoin/资料/{forum_posts,forum_threads,emails}.json` strictly read-only (zero writes to the source book repo; automatically resolves the local archive directory from `apps/satoshi-card/` or honors `SATOSHI_ARCHIVE_DIR`), splits quoted blocks from author text, segments clickable sentences, and emits split static JSON bundles into `public/data/`:
   - `satoshi-core.json` (582 Satoshi records, loaded first for instant first paint)
   - `community-rest.json` (3,335 early community posts, hydrated in background)
   - `threads-meta.json` (278 threads for full-thread context inspection)
-- **Zero-Backend Bilingual Search (`src/lib/search.ts`)**: Word-boundary ASCII matching + Chinese-to-English topic trigger expansion + VIP author weighting + direct Bitcointalk topic lookup (`topic=202`).
-- **Native HTML5 Canvas 2D Engine (`src/lib/cardRenderer.ts`)**: Mirrors `x-ops/scripts/make_archive_card.py` (`1600×900`, `#0F141C` slate, `#F7931A` Bitcoin orange, `#FFF073` inline highlighter) with authentic Bitcointalk / P2P Foundation / Mailing List frames, auto-focused excerpt windows, Bilingual vs Pure English CT layout toggle, and 1-click Copy PNG / Download PNG / Copy Citation.
+- **Quote Fact-Check Engine (`src/lib/factCheck.ts` + `src/components/FactCheckPanel.tsx`)**: Paste any viral quote (strips curly quotes, ellipses, and `— Satoshi Nakamoto` suffixes) to classify across 4 honest tiers (`VERIFIED_SATOSHI`, `DISPUTED_SATOSHI`, `ATTRIBUTED_TO_OTHER`, `NOT_FOUND`), shareable via `?mode=factcheck&q=...` permalinks, with 1-click export of `1600×900` CN or Pure-EN Verdict Cards.
+- **Zero-Backend Bilingual Search (`src/lib/search.ts`) & 25 Curated Presets (`src/data/presets.ts`)**: Word-boundary ASCII matching + Chinese-to-English topic trigger expansion + VIP author weighting + direct Bitcointalk topic lookup (`topic=202`) + 25 categorized iconic presets.
+- **Native HTML5 Canvas 2D Engine (`src/lib/cardRenderer.ts`)**: Mirrors `x-ops/scripts/make_archive_card.py` (`1600×900`, `#0F141C` slate, `#F7931A` Bitcoin orange, `#FFF073` inline highlighter) with authentic Bitcointalk / P2P Foundation / Mailing List frames, **X Article Cover Safe Zone** (`240×140px` bottom-left clearance so X's corner badge never covers text), auto-focused excerpt windows, Bilingual vs Pure English CT layout toggle, and 1-click Copy PNG / Download PNG / Copy Citation.
 
 ---
 
