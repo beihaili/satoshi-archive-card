@@ -1,0 +1,33 @@
+{
+  "name": "satoshi-archive-card",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Instant search & 16:9 highlighted archive card generator for 2008-2010 Bitcoin primary sources (satoshi.bhbtc.xyz).",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "build:cf": "npm run build && node scripts/pack_cf_output.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "data:build": "python3 scripts/build_archive.py"
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.2.5",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.1",
+    "autoprefixer": "^10.4.23",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.8.3",
+    "vite": "^7.2.4",
+    "vitest": "4.0.18"
+  }
+}
