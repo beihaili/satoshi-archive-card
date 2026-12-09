@@ -110,6 +110,9 @@ export interface CuratedPreset {
   quoteEn: string;
   subZh: string;
   subEn: string;
+  claimZh?: string;
+  claimEn?: string;
+  enableClaimCompare?: boolean;
 }
 
 export interface CardConfig {
@@ -122,4 +125,6 @@ export interface CardConfig {
   autoFocusExcerpt: boolean;
   showCstDate: boolean;
   highlightedSentences: number[];
+  showClaimCompare?: boolean;
+  claimText?: string;
 }

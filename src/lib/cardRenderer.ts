@@ -24,6 +24,21 @@ export interface FactCheckCardRenderOptions {
   showCstDate?: boolean;
 }
 
+export interface SplitClaimLayout {
+  active: boolean;
+  label: string;
+  claimLines: string[];
+  stripY: number;
+  stripH: number;
+  nextTopY: number;
+  badgeX: number;
+  badgeW: number;
+  textX: number;
+  textMaxW: number;
+  fontSize: number;
+  lineHeight: number;
+}
+
 export function getArchiveSafeZoneLayout(articleCoverSafeZone: boolean) {
   const padX = 70;
   return {
@@ -35,6 +50,72 @@ export function getArchiveSafeZoneLayout(articleCoverSafeZone: boolean) {
     },
     footerLeftX: articleCoverSafeZone ? ARTICLE_COVER_SAFE_ZONE.width + 20 : padX,
     safeContentMaxY: articleCoverSafeZone ? CARD_HEIGHT - ARTICLE_COVER_SAFE_ZONE.height - 20 : CARD_HEIGHT - 80,
+  };
+}
+
+/**
+ * Pure layout helper for the optional "Viral Claim vs. Primary Text" (流言对照) strip
+ * rendered directly above the white 2008–2010 primary archive frame.
+ */
+export function computeSplitClaimLayout(
+  ctx: CanvasRenderingContext2D,
+  params: {
+    enabled: boolean;
+    claimText: string;
+    topY: number;
+    padX: number;
+    contentW: number;
+    useZhLabel: boolean;
+    useSafeZone: boolean;
+  }
+): SplitClaimLayout {
+  const cleaned = (params.claimText || "").replace(/\s+/g, " ").trim();
+  const fontSize = params.useSafeZone ? 20 : 22;
+  const lineHeight = params.useSafeZone ? 27 : 30;
+  if (!params.enabled || !cleaned) {
+    return {
+      active: false,
+      label: "",
+      claimLines: [],
+      stripY: params.topY,
+      stripH: 0,
+      nextTopY: params.topY,
+      badgeX: params.padX + 18,
+      badgeW: 0,
+      textX: params.padX + 18,
+      textMaxW: Math.max(200, params.contentW - 36),
+      fontSize,
+      lineHeight,
+    };
+  }
+
+  const label = params.useZhLabel ? "网传说法" : "VIRAL CLAIM";
+  const badgeFontSize = params.useSafeZone ? 16 : 18;
+  ctx.font = `700 ${badgeFontSize}px ${FONT_UI}`;
+  const badgeW = Math.ceil(ctx.measureText(label).width + 24);
+  const badgeX = params.padX + 18;
+  const textX = badgeX + badgeW + 16;
+  const textMaxW = Math.max(200, params.padX + params.contentW - 20 - textX);
+
+  ctx.font = `600 ${fontSize}px ${FONT_UI}`;
+  const claimLines = wrapMixedText(ctx, cleaned, textMaxW, 2);
+  const stripY = params.topY + (params.useSafeZone ? 10 : 14);
+  const stripH = Math.max(46, claimLines.length * lineHeight + 16);
+  const nextTopY = stripY + stripH + (params.useSafeZone ? 12 : 16);
+
+  return {
+    active: true,
+    label,
+    claimLines,
+    stripY,
+    stripH,
+    nextTopY,
+    badgeX,
+    badgeW,
+    textX,
+    textMaxW,
+    fontSize,
+    lineHeight,
   };
 }
 
@@ -538,31 +619,117 @@ export function renderArchiveCard(
   });
   const headerBottomY = titleTopY + titleLines.length * titleLineH;
 
+  // 2.5 Optional Viral Claim vs. Primary Text strip ("流言对照")
+  const splitClaim = computeSplitClaimLayout(ctx, {
+    enabled: Boolean(config.showClaimCompare),
+    claimText: config.claimText || "",
+    topY: headerBottomY,
+    padX,
+    contentW,
+    useZhLabel: config.mode !== "english" && uiLang === "zh",
+    useSafeZone,
+  });
+
+  if (splitClaim.active) {
+    // Recessed crimson-tinted myth strip
+    ctx.fillStyle = "#1A1C26";
+    drawRoundedRect(ctx, padX, splitClaim.stripY, contentW, splitClaim.stripH, 10);
+    ctx.fill();
+    ctx.strokeStyle = "#4A3238";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Left vertical crimson accent bar
+    ctx.fillStyle = "#D95353";
+    drawRoundedRect(ctx, padX, splitClaim.stripY, 6, splitClaim.stripH, 3);
+    ctx.fill();
+
+    // Left pill label ("网传说法" / "VIRAL CLAIM")
+    const pillH = useSafeZone ? 26 : 28;
+    const pillY = splitClaim.stripY + Math.round((splitClaim.stripH - pillH) / 2);
+    ctx.fillStyle = "#3E2226";
+    drawRoundedRect(ctx, splitClaim.badgeX, pillY, splitClaim.badgeW, pillH, 6);
+    ctx.fill();
+    ctx.strokeStyle = "#A1464A";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    const badgeFontSize = useSafeZone ? 16 : 18;
+    ctx.font = `700 ${badgeFontSize}px ${FONT_UI}`;
+    ctx.fillStyle = "#F3A6A6";
+    ctx.textBaseline = "top";
+    ctx.fillText(
+      splitClaim.label,
+      splitClaim.badgeX + 12,
+      pillY + Math.round((pillH - badgeFontSize) / 2) - 1
+    );
+
+    // Muted claim text with crisp crimson strikethrough
+    ctx.font = `600 ${splitClaim.fontSize}px ${FONT_UI}`;
+    const textBlockH =
+      (splitClaim.claimLines.length - 1) * splitClaim.lineHeight + splitClaim.fontSize;
+    const startTextY = splitClaim.stripY + Math.round((splitClaim.stripH - textBlockH) / 2);
+    splitClaim.claimLines.forEach((line, idx) => {
+      const ly = startTextY + idx * splitClaim.lineHeight;
+      ctx.fillStyle = "#A3B1C6";
+      ctx.fillText(line, splitClaim.textX, ly);
+      const lineW = Math.min(splitClaim.textMaxW, ctx.measureText(line).width);
+      ctx.fillStyle = "rgba(217, 96, 96, 0.72)";
+      ctx.fillRect(
+        splitClaim.textX - 2,
+        ly + Math.round(splitClaim.fontSize * 0.54),
+        lineW + 4,
+        2
+      );
+    });
+  }
+
   // 3. Pre-measure bottom annotation zone (only shown in bilingual mode or when quoteText provided)
   const hasAnnotation =
     config.mode === "bilingual" &&
     (config.quoteText.trim().length > 0 || config.subLine.trim().length > 0);
 
   let quoteLines: string[] = [];
-  const quoteFontSize = useSafeZone ? 28 : 31;
-  const quoteLineH = useSafeZone ? 40 : 46;
-  const subFontSize = useSafeZone ? 22 : 25;
-  const annGap = useSafeZone ? 22 : 34;
+  const quoteFontSize = useSafeZone
+    ? splitClaim.active
+      ? 25
+      : 28
+    : splitClaim.active
+      ? 28
+      : 31;
+  const quoteLineH = useSafeZone
+    ? splitClaim.active
+      ? 35
+      : 40
+    : splitClaim.active
+      ? 40
+      : 46;
+  const subFontSize = useSafeZone ? 21 : splitClaim.active ? 23 : 25;
+  const annGap = useSafeZone
+    ? splitClaim.active
+      ? 16
+      : 22
+    : splitClaim.active
+      ? 22
+      : 34;
   let annotationBlockH = 0;
 
   if (hasAnnotation) {
     ctx.font = `700 ${quoteFontSize}px ${FONT_UI}`;
+    const maxQuoteLines = useSafeZone || splitClaim.active ? 2 : 3;
     quoteLines = config.quoteText.trim()
-      ? wrapMixedText(ctx, config.quoteText.trim(), contentW - 36, useSafeZone ? 2 : 3)
+      ? wrapMixedText(ctx, config.quoteText.trim(), contentW - 36, maxQuoteLines)
       : [];
     const hasSub = config.subLine.trim().length > 0;
     annotationBlockH =
       quoteLines.length * quoteLineH +
-      (hasSub ? (quoteLines.length ? (useSafeZone ? 8 : 12) : 0) + subFontSize + 6 : 6);
+      (hasSub ? (quoteLines.length ? (useSafeZone ? 8 : 10) : 0) + subFontSize + 6 : 6);
   }
 
   const footerY = H - 52;
-  const frameTopY = headerBottomY + (useSafeZone ? 18 : 24);
+  const frameTopY = splitClaim.active
+    ? splitClaim.nextTopY
+    : headerBottomY + (useSafeZone ? 18 : 24);
   // Keep frame + shadow + annotation strictly above y=740 when articleCoverSafeZone is active
   const contentFloorY = useSafeZone
     ? hasAnnotation
@@ -572,7 +739,7 @@ export function renderArchiveCard(
   const maxFrameBottomY = hasAnnotation
     ? contentFloorY - annotationBlockH - annGap
     : contentFloorY - (useSafeZone ? 0 : 6);
-  const availableFrameH = Math.max(240, maxFrameBottomY - frameTopY);
+  const availableFrameH = Math.max(200, maxFrameBottomY - frameTopY);
 
   // 4. Prepare Archive Frame content & auto-fit font size
   const isBitcointalk = record.platform.toLowerCase() === "bitcointalk";
@@ -609,8 +776,10 @@ export function renderArchiveCard(
 
   const bodyFontFamily = isEmail ? FONT_FORUM : FONT_FORUM;
   const candidateSizes =
-    config.mode === "english" ? [28, 26, 24, 22, 20, 18, 16] : [25, 23, 21, 19, 17, 16];
-  const maxBodyH = Math.max(100, availableFrameH - innerPadTop - postHeaderH - quoteBoxTotalH - innerPadBottom);
+    config.mode === "english"
+      ? [28, 26, 24, 22, 20, 18, 16, 15]
+      : [25, 23, 21, 19, 17, 16, 15];
+  const maxBodyH = Math.max(88, availableFrameH - innerPadTop - postHeaderH - quoteBoxTotalH - innerPadBottom);
 
   let chosenFontSize = candidateSizes[candidateSizes.length - 1];
   let layout = measureStyledLayout(ctx, excerptParas, textAreaW, chosenFontSize);
@@ -626,7 +795,7 @@ export function renderArchiveCard(
   // Compute handsome actual frame height (don't leave giant empty white space on short 2-line posts)
   const neededFrameH =
     innerPadTop + postHeaderH + quoteBoxTotalH + layout.totalHeight + innerPadBottom + 8;
-  const minFrameH = config.mode === "english" ? 340 : 250;
+  const minFrameH = Math.min(availableFrameH, config.mode === "english" ? 340 : 240);
   const actualFrameH = Math.min(availableFrameH, Math.max(minFrameH, neededFrameH));
 
   // Vertically center the frame+annotation block softly within [frameTopY .. contentFloorY]

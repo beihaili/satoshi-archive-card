@@ -57,6 +57,12 @@ interface PresetGroup {
 const PRESET_GROUPS: PresetGroup[] = [
   { id: "all", labelZh: "全部", labelEn: "All" },
   {
+    id: "dec2026",
+    labelZh: "2026-12 热议",
+    labelEn: "Dec-2026 Debates",
+    categories: ["2026-12 热议"],
+  },
+  {
     id: "security",
     labelZh: "密码/危机",
     labelEn: "Crypto & Crisis",
@@ -87,6 +93,18 @@ const PRESET_GROUPS: PresetGroup[] = [
     categories: ["创世原档", "电子现金/支付", "算力/安全"],
   },
 ];
+
+function findPresetByIdOrUid(presetId: string | null, uid: string): CuratedPreset | null {
+  if (presetId) {
+    const byId = CURATED_PRESETS.find((p) => p.id === presetId && p.uid === uid);
+    if (byId) return byId;
+  }
+  return (
+    CURATED_PRESETS.find((p) => p.uid === uid && p.category !== "2026-12 热议") ||
+    CURATED_PRESETS.find((p) => p.uid === uid) ||
+    null
+  );
+}
 
 function detectInitialLang(): UiLang {
   if (typeof window === "undefined") return "zh";
@@ -164,6 +182,13 @@ function buildConfigForRecord(
     autoFocusExcerpt: true,
     showCstDate: useZh,
     highlightedSentences: hl,
+    showClaimCompare: Boolean(preset && preset.uid === record.uid && preset.enableClaimCompare),
+    claimText:
+      preset && preset.uid === record.uid
+        ? useZh
+          ? preset.claimZh || ""
+          : preset.claimEn || ""
+        : "",
   };
 }
 
@@ -228,8 +253,11 @@ export default function App() {
     const dataUrl = (name: string) => `${base}data/${name}`;
 
     const params = new URLSearchParams(window.location.search);
-    const urlUid = params.get("uid");
+    const urlPresetId = params.get("preset");
+    const urlPreset = urlPresetId ? CURATED_PRESETS.find((p) => p.id === urlPresetId) || null : null;
+    const urlUid = params.get("uid") || urlPreset?.uid || null;
     const urlHl = params.get("hl");
+    const urlClaim = params.get("claim");
     const urlMode = params.get("mode");
     const initMode: CardLayoutMode =
       urlMode === "english" || urlMode === "bilingual"
@@ -270,7 +298,7 @@ export default function App() {
         // Select initial record from URL permalink or default hero preset
         const targetUid = urlUid || CURATED_PRESETS[0].uid;
         const foundInCore = preparedCore.find((r) => r.uid === targetUid);
-        const matchingPreset = CURATED_PRESETS.find((p) => p.uid === targetUid) || null;
+        const matchingPreset = urlPreset || findPresetByIdOrUid(null, targetUid);
 
         if (foundInCore) {
           const parsedHl = urlHl
@@ -279,11 +307,20 @@ export default function App() {
                 .map((x) => parseInt(x, 10))
                 .filter((n) => !Number.isNaN(n))
             : undefined;
+          const initialCfg = buildConfigForRecord(
+            foundInCore,
+            initialLang,
+            initMode,
+            matchingPreset,
+            parsedHl
+          );
+          if (urlClaim && urlClaim.trim()) {
+            initialCfg.showClaimCompare = true;
+            initialCfg.claimText = urlClaim.trim();
+          }
           setActiveRecord(foundInCore);
           setActivePresetId(matchingPreset?.id ?? null);
-          setCardConfig(
-            buildConfigForRecord(foundInCore, initialLang, initMode, matchingPreset, parsedHl)
-          );
+          setCardConfig(initialCfg);
         } else {
           // Probably a non-Satoshi record (e.g. Hal Finney or Gavin) — load hero first, then auto-switch once hydrated
           setPendingUid(targetUid);
@@ -323,7 +360,7 @@ export default function App() {
     if (!pendingUid || isHydratingCommunity) return;
     const target = recordsByUid.get(pendingUid);
     if (target) {
-      const preset = CURATED_PRESETS.find((p) => p.uid === target.uid) || null;
+      const preset = findPresetByIdOrUid(activePresetId, target.uid);
       setActiveRecord(target);
       setActivePresetId(preset?.id ?? null);
       setCardConfig(buildConfigForRecord(target, uiLang, cardMode, preset));
@@ -332,7 +369,7 @@ export default function App() {
       }
     }
     setPendingUid(null);
-  }, [pendingUid, isHydratingCommunity, recordsByUid, uiLang, cardMode]);
+  }, [pendingUid, isHydratingCommunity, recordsByUid, uiLang, cardMode, activePresetId]);
 
   // Keep <html lang> aligned with active UI language for screen readers & browsers
   useEffect(() => {
@@ -414,7 +451,7 @@ export default function App() {
     const preset =
       explicitPreset !== undefined
         ? explicitPreset
-        : CURATED_PRESETS.find((p) => p.uid === record.uid) || null;
+        : findPresetByIdOrUid(null, record.uid);
     setActiveRecord(record);
     setActivePresetId(preset?.id ?? null);
     setCardConfig(buildConfigForRecord(record, uiLang, cardMode, preset, suggestedHighlights));
@@ -423,6 +460,7 @@ export default function App() {
   const handleSelectPreset = (preset: CuratedPreset) => {
     const rec = recordsByUid.get(preset.uid);
     if (!rec) {
+      setActivePresetId(preset.id);
       setPendingUid(preset.uid);
       return;
     }
@@ -437,7 +475,7 @@ export default function App() {
     const nextMode: CardLayoutMode = nextLang === "zh" ? "bilingual" : "english";
     setCardMode(nextMode);
     if (activeRecord) {
-      const preset = CURATED_PRESETS.find((p) => p.uid === activeRecord.uid) || null;
+      const preset = findPresetByIdOrUid(activePresetId, activeRecord.uid);
       setCardConfig((prev) => {
         const baseCfg = buildConfigForRecord(
           activeRecord,
@@ -446,9 +484,15 @@ export default function App() {
           preset,
           prev?.highlightedSentences
         );
+        const keepCustomClaim =
+          prev?.claimText &&
+          prev.claimText !== preset?.claimZh &&
+          prev.claimText !== preset?.claimEn;
         return {
           ...baseCfg,
           highlightedSentences: prev?.highlightedSentences ?? baseCfg.highlightedSentences,
+          showClaimCompare: prev?.showClaimCompare ?? baseCfg.showClaimCompare,
+          claimText: keepCustomClaim ? prev?.claimText : baseCfg.claimText,
         };
       });
     }
@@ -457,7 +501,7 @@ export default function App() {
   const handleModeSwitch = (nextMode: CardLayoutMode) => {
     setCardMode(nextMode);
     if (!activeRecord) return;
-    const preset = CURATED_PRESETS.find((p) => p.uid === activeRecord.uid) || null;
+    const preset = findPresetByIdOrUid(activePresetId, activeRecord.uid);
     setCardConfig((prev) => {
       if (!prev) return prev;
       const fresh = buildConfigForRecord(
@@ -467,11 +511,17 @@ export default function App() {
         preset,
         prev.highlightedSentences
       );
+      const keepCustomClaim =
+        prev.claimText &&
+        prev.claimText !== preset?.claimZh &&
+        prev.claimText !== preset?.claimEn;
       return {
         ...fresh,
         showQuoteBlock: prev.showQuoteBlock,
         autoFocusExcerpt: prev.autoFocusExcerpt,
         highlightedSentences: prev.highlightedSentences,
+        showClaimCompare: prev.showClaimCompare,
+        claimText: keepCustomClaim ? prev.claimText : fresh.claimText,
       };
     });
   };
@@ -492,11 +542,17 @@ export default function App() {
     const url = new URL(window.location.href);
     url.search = "";
     url.searchParams.set("uid", activeRecord.uid);
+    if (activePresetId) {
+      url.searchParams.set("preset", activePresetId);
+    }
     if (cardConfig.highlightedSentences.length > 0) {
       url.searchParams.set("hl", cardConfig.highlightedSentences.join(","));
     }
     url.searchParams.set("mode", cardConfig.mode);
     url.searchParams.set("lang", uiLang);
+    if (cardConfig.showClaimCompare && cardConfig.claimText?.trim()) {
+      url.searchParams.set("claim", cardConfig.claimText.trim());
+    }
     if (articleCoverSafeZone) {
       url.searchParams.set("safe", "1");
     }
@@ -890,6 +946,7 @@ export default function App() {
             >
               {visiblePresets.map((preset) => {
                 const isSelected = activePresetId === preset.id;
+                const isDebate = preset.category === "2026-12 热议";
                 return (
                   <button
                     key={preset.id}
@@ -898,7 +955,9 @@ export default function App() {
                     className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
                       isSelected
                         ? "border-btc bg-btc text-slate-950 font-semibold"
-                        : "border-slate-700/90 bg-panel text-slate-300 hover:border-btc/60 hover:text-slate-100"
+                        : isDebate
+                          ? "border-rose-500/50 bg-rose-950/30 text-rose-200 hover:border-rose-400 hover:text-white"
+                          : "border-slate-700/90 bg-panel text-slate-300 hover:border-btc/60 hover:text-slate-100"
                     }`}
                   >
                     {uiLang === "zh" ? preset.chipZh : preset.chipEn}
@@ -1266,11 +1325,26 @@ export default function App() {
                     </span>
                   </label>
 
+                  <label className="inline-flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(cardConfig.showClaimCompare)}
+                      onChange={(e) =>
+                        setCardConfig((prev) =>
+                          prev ? { ...prev, showClaimCompare: e.target.checked } : prev
+                        )
+                      }
+                      className="h-3.5 w-3.5 rounded accent-rose-500"
+                    />
+                    <span className={cardConfig.showClaimCompare ? "text-rose-300 font-medium" : ""}>
+                      {uiLang === "zh" ? "流言对照" : "Claim vs. Primary"}
+                    </span>
+                  </label>
+
                   <button
                     type="button"
                     onClick={() => {
-                      const preset =
-                        CURATED_PRESETS.find((p) => p.uid === activeRecord.uid) || null;
+                      const preset = findPresetByIdOrUid(activePresetId, activeRecord.uid);
                       setCardConfig(
                         buildConfigForRecord(activeRecord, uiLang, cardConfig.mode, preset)
                       );
@@ -1299,6 +1373,59 @@ export default function App() {
                     }
                     className="w-full rounded-lg border border-slate-700 bg-obsidian px-3 py-2 text-sm text-slate-100 outline-none focus:border-btc"
                   />
+                </div>
+
+                {/* Optional Viral Claim vs. Primary Text Split Strip */}
+                <div className="sm:col-span-2 rounded-lg border border-slate-800/90 bg-panel/40 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(cardConfig.showClaimCompare)}
+                        onChange={(e) =>
+                          setCardConfig((prev) =>
+                            prev ? { ...prev, showClaimCompare: e.target.checked } : prev
+                          )
+                        }
+                        className="h-3.5 w-3.5 rounded accent-rose-500"
+                      />
+                      <span>
+                        {uiLang === "zh"
+                          ? "流言对照模式（Viral Claim vs. Primary Text）"
+                          : "Viral Claim vs. Primary Text (Myth Debunk Strip)"}
+                      </span>
+                    </label>
+                    {cardConfig.showClaimCompare && cardConfig.claimText && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCardConfig((prev) =>
+                            prev ? { ...prev, claimText: "" } : prev
+                          )
+                        }
+                        className="text-[11px] text-slate-500 hover:text-slate-300"
+                      >
+                        {uiLang === "zh" ? "清空流言" : "Clear claim"}
+                      </button>
+                    )}
+                  </div>
+                  {cardConfig.showClaimCompare && (
+                    <input
+                      type="text"
+                      value={cardConfig.claimText || ""}
+                      onChange={(e) =>
+                        setCardConfig((prev) =>
+                          prev ? { ...prev, claimText: e.target.value } : prev
+                        )
+                      }
+                      placeholder={
+                        uiLang === "zh"
+                          ? "粘贴一条网传中本聪流言/断章观点，将在卡片原档上方以划除对照栏呈现…"
+                          : "Paste a viral Satoshi myth or truncated claim to display struck-through above the primary source…"
+                      }
+                      className="w-full rounded-lg border border-rose-500/40 bg-obsidian px-3 py-2 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-rose-400"
+                    />
+                  )}
                 </div>
 
                 <div>

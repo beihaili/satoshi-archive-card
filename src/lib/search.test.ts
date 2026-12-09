@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CURATED_PRESETS } from "../data/presets";
+import { CURATED_PRESETS, DEC_2026_DEBATE_PRESET_IDS } from "../data/presets";
 import {
   ARTICLE_COVER_SAFE_ZONE,
   CARD_HEIGHT,
   CARD_WIDTH,
   buildExcerptParagraphs,
+  computeSplitClaimLayout,
   fitSingleLine,
   getArchiveSafeZoneLayout,
   renderArchiveCard,
@@ -33,15 +34,20 @@ describe("archive ETL & curated presets integrity", () => {
     expect(allRecords.length).toBe(3917);
   });
 
-  it("verifies all 25 curated presets are unique and map to real records with valid sentence highlight indices", () => {
-    expect(CURATED_PRESETS.length).toBe(25);
+  it("verifies all 28 curated presets have unique IDs and map to real records with valid sentence highlight indices", () => {
+    expect(CURATED_PRESETS.length).toBe(28);
     const seenIds = new Set<string>();
-    const seenUids = new Set<string>();
+    const seenClassicUids = new Set<string>();
     for (const preset of CURATED_PRESETS) {
       expect(seenIds.has(preset.id), `Duplicate preset id ${preset.id}`).toBe(false);
-      expect(seenUids.has(preset.uid), `Duplicate preset uid ${preset.uid}`).toBe(false);
       seenIds.add(preset.id);
-      seenUids.add(preset.uid);
+
+      if (preset.category !== "2026-12 热议") {
+        expect(seenClassicUids.has(preset.uid), `Duplicate classic preset uid ${preset.uid}`).toBe(
+          false
+        );
+        seenClassicUids.add(preset.uid);
+      }
 
       const rec = byUid.get(preset.uid);
       expect(rec, `Missing record for preset ${preset.id} (${preset.uid})`).toBeDefined();
@@ -53,6 +59,156 @@ describe("archive ETL & curated presets integrity", () => {
         ).toBeTruthy();
       }
     }
+  });
+
+  it("resolves all 3 Dec-2026 live-debate presets to verified primary records with bilingual viral claims", () => {
+    const expectedMap: Record<string, { uid: string; bctTopic: number; phrase: string }> = {
+      "dec2026-bip361-lost-coins": {
+        uid: "forum-775",
+        bctTopic: 198,
+        phrase: "donation to everyone",
+      },
+      "dec2026-quantum-sha256-upgrade": {
+        uid: "forum-829",
+        bctTopic: 202,
+        phrase: "If it happens gradually",
+      },
+      "dec2026-core-v30-bitdns-spam": {
+        uid: "forum-3601",
+        bctTopic: 1790,
+        phrase: "separate fates",
+      },
+    };
+
+    expect(DEC_2026_DEBATE_PRESET_IDS.length).toBe(3);
+    for (const id of DEC_2026_DEBATE_PRESET_IDS) {
+      const preset = CURATED_PRESETS.find((p) => p.id === id);
+      expect(preset, `Missing Dec-2026 debate preset ${id}`).toBeDefined();
+      expect(preset!.category).toBe("2026-12 热议");
+      expect(preset!.enableClaimCompare).toBe(true);
+      expect(preset!.claimZh?.trim().length).toBeGreaterThan(10);
+      expect(preset!.claimEn?.trim().length).toBeGreaterThan(10);
+
+      const expected = expectedMap[id];
+      expect(preset!.uid).toBe(expected.uid);
+      const rec = byUid.get(preset!.uid)!;
+      expect(rec.bctTopic).toBe(expected.bctTopic);
+      expect(rec.isSatoshi).toBe(true);
+      expect(rec.ownText).toContain(expected.phrase);
+    }
+  });
+
+  it("computes split-claim layout cleanly and preserves footer + safe zone when rendering Claim vs. Primary cards", () => {
+    const textCalls: Array<{ text: string; x: number; y: number; align: string }> = [];
+    const mockCtx: Record<string, unknown> = {
+      font: "",
+      fillStyle: "",
+      strokeStyle: "",
+      lineWidth: 1,
+      textBaseline: "top",
+      textAlign: "left",
+      shadowColor: "",
+      shadowBlur: 0,
+      shadowOffsetX: 0,
+      shadowOffsetY: 0,
+      clearRect: () => {},
+      fillRect: () => {},
+      beginPath: () => {},
+      moveTo: () => {},
+      arcTo: () => {},
+      arc: () => {},
+      closePath: () => {},
+      fill: () => {},
+      stroke: () => {},
+      save: () => {},
+      restore: () => {},
+      clip: () => {},
+      measureText: (s: string) => ({ width: s.length * 10 }),
+      fillText(text: string, x: number, y: number) {
+        textCalls.push({ text, x, y, align: String(mockCtx.textAlign) });
+      },
+    };
+    const ctx = mockCtx as unknown as CanvasRenderingContext2D;
+
+    // 1. Disabled or empty claim produces zero-height inert layout
+    const offLayout = computeSplitClaimLayout(ctx, {
+      enabled: false,
+      claimText: "Some viral claim",
+      topY: 140,
+      padX: 70,
+      contentW: 1460,
+      useZhLabel: true,
+      useSafeZone: false,
+    });
+    expect(offLayout.active).toBe(false);
+    expect(offLayout.stripH).toBe(0);
+    expect(offLayout.nextTopY).toBe(140);
+
+    const emptyLayout = computeSplitClaimLayout(ctx, {
+      enabled: true,
+      claimText: "   ",
+      topY: 140,
+      padX: 70,
+      contentW: 1460,
+      useZhLabel: false,
+      useSafeZone: false,
+    });
+    expect(emptyLayout.active).toBe(false);
+
+    // 2. Active layout wraps cleanly (max 2 lines) with localized pill labels
+    const zhLayout = computeSplitClaimLayout(ctx, {
+      enabled: true,
+      claimText: "网传：中本聪赞成把所有非货币数据塞进比特币主链并设计了 OP_RETURN",
+      topY: 150,
+      padX: 70,
+      contentW: 1460,
+      useZhLabel: true,
+      useSafeZone: false,
+    });
+    expect(zhLayout.active).toBe(true);
+    expect(zhLayout.label).toBe("网传说法");
+    expect(zhLayout.claimLines.length).toBeGreaterThanOrEqual(1);
+    expect(zhLayout.claimLines.length).toBeLessThanOrEqual(2);
+    expect(zhLayout.stripH).toBeGreaterThanOrEqual(46);
+    expect(zhLayout.nextTopY).toBeGreaterThan(zhLayout.stripY + zhLayout.stripH);
+
+    // 3. Pure EN split-claim render emits zero CJK glyphs, keeps watermark & primary URL, and honors safe zone
+    const bitdnsPreset = CURATED_PRESETS.find((p) => p.id === "dec2026-core-v30-bitdns-spam")!;
+    const bitdnsRec = byUid.get(bitdnsPreset.uid)!;
+    renderArchiveCard(
+      ctx,
+      bitdnsRec,
+      {
+        mode: "english",
+        tag: bitdnsPreset.tagEn!,
+        title: bitdnsPreset.titleEn,
+        quoteText: bitdnsPreset.quoteEn,
+        subLine: bitdnsPreset.subEn,
+        showQuoteBlock: false,
+        autoFocusExcerpt: true,
+        showCstDate: false,
+        highlightedSentences: bitdnsPreset.highlightIndices,
+        showClaimCompare: true,
+        claimText: bitdnsPreset.claimEn,
+        articleCoverSafeZone: true,
+      },
+      "en"
+    );
+
+    expect(textCalls.some((c) => c.text === "VIRAL CLAIM")).toBe(true);
+    expect(textCalls.some((c) => c.text.includes("satoshi.bhbtc.xyz"))).toBe(true);
+    expect(textCalls.some((c) => c.text.includes("bitcointalk.org"))).toBe(true);
+    const cjkRe = /[\u4e00-\u9fff]/;
+    for (const c of textCalls) {
+      expect(cjkRe.test(c.text), `Unexpected CJK in pure EN split-claim card: ${c.text}`).toBe(
+        false
+      );
+    }
+    const safeTopY = CARD_HEIGHT - ARTICLE_COVER_SAFE_ZONE.height;
+    const safeViolations = textCalls.filter(
+      (c) => c.align === "left" && c.y >= safeTopY - 10 && c.x < ARTICLE_COVER_SAFE_ZONE.width
+    );
+    expect(safeViolations).toEqual([]);
   });
 
   it("enforces X Article cover bottom-left 240x140px safe-zone geometry on 1600x900 cards", () => {
@@ -202,5 +358,30 @@ describe("bilingual search & ranking engine", () => {
     for (const line of lines) {
       expect(/^[，。！？：；、”’）》」】]/.test(line)).toBe(false);
     }
+  });
+
+  it("expands Dec-2026 live-debate queries like '冻结', '垃圾交易', and 'BitDNS' into primary archive hits", () => {
+    const { hits: bitdnsHits } = searchArchive(allRecords, "垃圾交易", {
+      satoshiOnly: true,
+      source: "all",
+      year: "all",
+    });
+    expect(bitdnsHits.length).toBeGreaterThan(0);
+    expect(bitdnsHits.some((h) => h.record.uid === "forum-3601")).toBe(true);
+
+    const { hits: freezeHits } = searchArchive(allRecords, "冻结", {
+      satoshiOnly: true,
+      source: "all",
+      year: "all",
+    });
+    expect(freezeHits.length).toBeGreaterThan(0);
+    expect(freezeHits.some((h) => h.record.uid === "forum-775")).toBe(true);
+
+    const { hits: directBitdns } = searchArchive(allRecords, "BitDNS", {
+      satoshiOnly: true,
+      source: "all",
+      year: "all",
+    });
+    expect(directBitdns.some((h) => h.record.uid === "forum-3601")).toBe(true);
   });
 });

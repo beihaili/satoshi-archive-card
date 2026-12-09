@@ -192,11 +192,49 @@ export const BILINGUAL_TRIGGERS: BilingualTrigger[] = [
     ],
     archiveQueries: ["bitcoin.pdf", "electronic cash", "10 million", "catches on", "v0.1"],
   },
+  {
+    id: "dec2026_debates",
+    labelZh: "BIP-361 / OP_RETURN / BitDNS 垃圾交易",
+    labelEn: "BIP-361, OP_RETURN & BitDNS",
+    matchKeywords: [
+      "bip-361",
+      "bip361",
+      "冻结",
+      "销毁",
+      "休眠币",
+      "op_return",
+      "core v30",
+      "v30",
+      "bitdns",
+      "垃圾交易",
+      "粉尘",
+      "铭文",
+      "链上数据",
+      "spam",
+      "dust",
+      "freeze",
+      "tyrannical",
+    ],
+    archiveQueries: [
+      "BitDNS",
+      "separate fates",
+      "lost coins",
+      "dust spam",
+      "plaintext messages",
+      "SHA-256",
+    ],
+  },
 ];
 
+export const DEC_2026_DEBATE_PRESET_IDS = [
+  "dec2026-bip361-lost-coins",
+  "dec2026-quantum-sha256-upgrade",
+  "dec2026-core-v30-bitdns-spam",
+] as const;
+
 /**
- * 25 verified iconic primary-source quotes audited directly against
- * apps/satoshi-card/public/data/{satoshi-core,community-rest}.json.
+ * 28 verified iconic primary-source presets (25 classic + 3 Dec-2026 live-debate presets)
+ * audited directly against apps/satoshi-card/public/data/{satoshi-core,community-rest}.json.
  */
 export const CURATED_PRESETS: CuratedPreset[] = [
   {
@@ -215,6 +253,78 @@ export const CURATED_PRESETS: CuratedPreset[] = [
       '"If it happens gradually, we can still transition to something stronger — upgraded software re-signs all your money to yourself."',
     subZh: "—— Satoshi Nakamoto · Bitcointalk topic=202 #12",
     subEn: "— Satoshi Nakamoto · Bitcointalk topic=202 #12",
+  },
+  {
+    id: "dec2026-bip361-lost-coins",
+    uid: "forum-775",
+    chipZh: "2026热议 · BIP-361 冻结与丢币",
+    chipEn: "Dec-26 · BIP-361 & Lost Coins",
+    category: "2026-12 热议",
+    highlightIndices: [0, 1, 2, 3],
+    showQuote: true,
+    enableClaimCompare: true,
+    tagZh: "2026-12 热议对照  ·  BITCOINTALK topic=198 #7",
+    tagEn: "DEC-2026 DEBATE  ·  BITCOINTALK topic=198 #7",
+    claimZh:
+      "网传：中本聪把丢币说成捐赠，所以他会支持 BIP-361 在协议层强制冻结或销毁未迁移的休眠旧币",
+    claimEn:
+      "Viral Claim: Satoshi called lost coins a 'donation', so he would back protocol-freezing unmigrated dormant coins (BIP-361).",
+    titleZh: "2010 年 6 月 22 日（UTC+8）：中本聪谈丢币与密钥算力门槛，从未提过冻结休眠币",
+    titleEn: "June 21, 2010 (UTC): Satoshi on lost coins & key-recovery math — zero mention of freezing",
+    quoteZh:
+      "“丢失的币只会让其他人的币略微升值，当作送给所有人的捐赠。算力得快上 2^200 倍才值得去偷旧钥，有大算力直接挖矿更划算。”",
+    quoteEn:
+      '"Lost coins only make everyone else\'s coins worth slightly more... Computers need ~2^200x speedup before stealing keys beats mining."',
+    subZh: "—— Satoshi Nakamoto · Bitcointalk topic=198 #7（2010-06-22 01:48 北京时间）",
+    subEn: "— Satoshi Nakamoto · Bitcointalk topic=198 #7 (2010-06-21 17:48 UTC)",
+  },
+  {
+    id: "dec2026-quantum-sha256-upgrade",
+    uid: "forum-829",
+    chipZh: "2026热议 · 量子/SHA-256 渐进升级",
+    chipEn: "Dec-26 · Quantum & SHA-256",
+    category: "2026-12 热议",
+    highlightIndices: [0, 1, 2, 3],
+    showQuote: true,
+    enableClaimCompare: true,
+    tagZh: "2026-12 热议对照  ·  BITCOINTALK topic=202 #12",
+    tagEn: "DEC-2026 DEBATE  ·  BITCOINTALK topic=202 #12",
+    claimZh:
+      "网传：中本聪说比特币软件会自动化解量子危机，哪怕椭圆曲线突然被攻破也不影响资产安全",
+    claimEn:
+      "Viral Claim: Satoshi said Bitcoin software automatically shields coins even against a sudden quantum ECDSA break.",
+    titleZh: "2010 年 7 月 10 日（UTC+8）：前提写在第一句——突然攻破没救，渐进才可迁移",
+    titleEn: "July 10, 2010 (UTC): Satoshi's premise in Sentence 1 — sudden break fails; gradual migrates",
+    quoteZh:
+      "“如果是突然发生的，你说得对。如果是渐进发生的，升级软件后发一笔转给自己的交易重签一遍（SHA-256 哈希渐进换代见 topic=191 #6）。”",
+    quoteEn:
+      '"True, if it happened suddenly. If gradual, upgraded software re-signs your money to yourself (SHA-256 gradual swap: topic=191 #6)."',
+    subZh: "—— Satoshi Nakamoto · Bitcointalk topic=202 #12（2010-07-10 21:36 北京时间）",
+    subEn: "— Satoshi Nakamoto · Bitcointalk topic=202 #12 (2010-07-10 13:36 UTC)",
+  },
+  {
+    id: "dec2026-core-v30-bitdns-spam",
+    uid: "forum-3601",
+    chipZh: "2026热议 · Core v30 / BitDNS 分流",
+    chipEn: "Dec-26 · Core v30 & BitDNS",
+    category: "2026-12 热议",
+    highlightIndices: [0, 4, 5],
+    showQuote: false,
+    enableClaimCompare: true,
+    tagZh: "2026-12 热议对照  ·  BITCOINTALK topic=1790 #246",
+    tagEn: "DEC-2026 DEBATE  ·  BITCOINTALK topic=1790 #246",
+    claimZh:
+      "网传：中本聪赞成把非货币应用与大数据塞进比特币主链，还设计了 OP_RETURN 来存链上数据",
+    claimEn:
+      "Viral Claim: Satoshi backed stuffing arbitrary non-monetary data onto Bitcoin L1 and designed OP_RETURN for it.",
+    titleZh: "2010 年 12 月 11 日（UTC+8）：隐退前两天，中本聪写下“各走各路”与“严限链体积”",
+    titleEn: "Dec 10, 2010 (UTC): Two days before vanishing — 'separate fates' & limiting chain size",
+    quoteZh:
+      "“把全世界的 PoW 系统塞进同一份数据根本扩不动。两个网络必须各走各路：比特币用户可能会愈发严苛地限制链体积，方便普通人与小设备运行。”",
+    quoteEn:
+      '"Piling every PoW system into one dataset doesn\'t scale. Separate fates — Bitcoin users may get tyrannical about limiting chain size."',
+    subZh: "—— Satoshi Nakamoto · Bitcointalk topic=1790 #246（2010-12-11 01:29 北京时间）",
+    subEn: "— Satoshi Nakamoto · Bitcointalk topic=1790 #246 (2010-12-10 17:29 UTC)",
   },
   {
     id: "quantum-gavin",
